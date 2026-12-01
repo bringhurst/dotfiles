@@ -135,7 +135,7 @@ _dotfiles_history_init() {
             fi
             ;;
         *)
-            # Atuin is never invoked (even for init) on LinkedIn hosts.
+            # Atuin is never invoked (even for init) on work hosts.
             [ ! -f "$HOME/.atuin/bin/env" ] || . "$HOME/.atuin/bin/env"
             if command -v atuin >/dev/null 2>&1; then
                 eval "$(atuin init "$shell_name")"

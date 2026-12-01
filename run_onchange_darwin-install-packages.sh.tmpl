@@ -1,7 +1,7 @@
 {{ if eq .chezmoi.os "darwin" -}}
 #!/bin/bash
 
-# Match shell initialization: Atuin must not be installed on LinkedIn hosts.
+# Match shell initialization: Atuin must not be installed on work hosts.
 case "$(hostname)" in
     *linkedin.biz|*linkedin.com) history_brew=mcfly ;;
     *) history_brew=atuin ;;

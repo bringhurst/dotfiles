@@ -18,7 +18,7 @@ export PATH="~/bin:$PATH"
 
 ### (Linux, personal hosts only) Install atuin
 
-**Do not install or initialize Atuin on LinkedIn hosts.** Use McFly below instead.
+**Do not install or initialize Atuin on work hosts.** Use McFly below instead.
 
 ```
 # If on debian
@@ -49,7 +49,7 @@ sh -c "$(curl -fsLS get.chezmoi.io)" -- init --apply bringhurst
 
 `~/.config/shell/history.sh` configures both Bash and Zsh:
 
-- Hosts ending in `linkedin.biz` or `linkedin.com` use **McFly**, never Atuin.
+- Work hosts (identified by hostname) use **McFly**, never Atuin.
   McFly stores its search index in local SQLite; there is no cloud sync,
   telemetry, account, or background service. Ctrl-R searches across terminals
   and across Bash/Zsh. Results use fuzzy matching, sorted by most recent use.
@@ -71,7 +71,7 @@ On macOS (or Linux with Homebrew):
 brew install mcfly
 ```
 
-The macOS chezmoi package script also chooses McFly instead of Atuin on LinkedIn
+The macOS chezmoi package script also chooses McFly instead of Atuin on work
 hosts. It does not uninstall an existing Atuin installation or delete its data.
 On Linux without Homebrew, install an approved McFly release into `~/bin`, or,
 with Rust installed, run `cargo install --locked mcfly`. See
@@ -144,10 +144,10 @@ modern Bash, and Zsh when installed, and never invoke the real Atuin or SSH agen
 
 ## Directory-specific GitHub accounts
 
-The `.envrc` files in `~/code/li` and `~/code/gh` use direnv to select the
-`jbringhu_LinkedIn` and `bringhurst` GitHub accounts, respectively. Both Bash and
-Zsh already have direnv hooks configured. This requires `direnv`, `gh`, and both
-accounts to be logged in with `gh auth login --hostname github.com`.
+The `.envrc` files in `~/code/li` and `~/code/gh` use direnv to select the work
+GitHub account and the personal `bringhurst` account, respectively. Both Bash
+and Zsh already have direnv hooks configured. This requires `direnv`, `gh`, and
+both accounts to be logged in with `gh auth login --hostname github.com`.
 
 Apply the files and approve them locally (approval is not stored in this repo):
 
@@ -166,7 +166,7 @@ Git settings still handle commit identity and SSH key selection.
 Verify the accounts, or run a command from a noninteractive shell:
 
 ```sh
-direnv exec ~/code/li gh api user --jq .login  # jbringhu_LinkedIn
+direnv exec ~/code/li gh api user --jq .login  # work account
 direnv exec ~/code/gh gh api user --jq .login  # bringhurst
 direnv exec ~/code/li trigger-build -p northguard-buildenv
 ```
