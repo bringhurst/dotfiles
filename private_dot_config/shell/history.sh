@@ -36,7 +36,7 @@ _dotfiles_history_precmd() {
                 add --exit "$exit_code" --when "$_dotfiles_history_when" \
                 --dir "$_dotfiles_history_directory" \
                 -- "$_dotfiles_history_command") ||
-                printf 'WARNING: McFly indexing failed; command is in the local archive\n' >&2
+                printf 'WARNING: McFly indexing failed. Check the local archive for the command.\n' >&2
             # Bash 3.2's Ctrl-R macro passes its query through this temporary
             # buffer. Do not use it as the source of truth for recording.
             (umask 077; printf '%s\n' "$_dotfiles_history_command" > "$MCFLY_HISTORY")
@@ -52,7 +52,8 @@ _dotfiles_history_precmd() {
 }
 
 _dotfiles_history_init() {
-    local shell_name archive_dir mcfly_init
+    local shell_name archive_dir mcfly_init history_profile
+
     # Disable macOS Terminal's separate, expiring per-window history mechanism.
     SHELL_SESSION_HISTORY=0
     if [ -n "${ZSH_VERSION:-}" ]; then
@@ -87,8 +88,20 @@ _dotfiles_history_init() {
     fi
     _dotfiles_history_archive=$(mktemp "$archive_dir/$shell_name.$(date -u +%Y%m%dT%H%M%SZ).log.XXXXXXXX")
 
-    case "$(hostname)" in
-        *linkedin.biz|*linkedin.com)
+    # The installer uses the same profile. Only an explicit personal profile enables Atuin.
+    history_profile=local
+    if [ -r "$HOME/.config/shell/history-profile" ]; then
+        IFS= read -r history_profile < "$HOME/.config/shell/history-profile" || history_profile=local
+    fi
+
+    case "$history_profile" in
+        personal)
+            [ ! -f "$HOME/.atuin/bin/env" ] || . "$HOME/.atuin/bin/env"
+            if command -v atuin >/dev/null 2>&1; then
+                eval "$(atuin init "$shell_name")"
+            fi
+            ;;
+        *)
             if command -v mcfly >/dev/null 2>&1; then
                 # Use McFly's supported legacy directory for one predictable,
                 # private database location on both macOS and Linux.
@@ -132,13 +145,6 @@ _dotfiles_history_init() {
                         (umask 077; "$MCFLY_PATH" --history_format "$MCFLY_HISTORY_FORMAT" add -- '')
                     fi
                 fi
-            fi
-            ;;
-        *)
-            # Atuin is never invoked (even for init) on work hosts.
-            [ ! -f "$HOME/.atuin/bin/env" ] || . "$HOME/.atuin/bin/env"
-            if command -v atuin >/dev/null 2>&1; then
-                eval "$(atuin init "$shell_name")"
             fi
             ;;
     esac

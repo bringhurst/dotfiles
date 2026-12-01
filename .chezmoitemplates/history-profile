@@ -1,0 +1,5 @@
+{{- if eq (get . "historyProfile" | toString) "personal" -}}
+personal
+{{- else -}}
+local
+{{- end -}}

@@ -1,14 +1,13 @@
 {{ if eq .chezmoi.os "darwin" -}}
 #!/bin/bash
 
-# Match shell initialization: Atuin must not be installed on work hosts.
-case "$(hostname)" in
-    *linkedin.biz|*linkedin.com) history_brew=mcfly ;;
-    *) history_brew=atuin ;;
-esac
-
-brew bundle --file=/dev/stdin <<EOF
-brew "$history_brew"
+# Render the same profile that shell startup reads. A profile change reruns this script.
+brew bundle --file=/dev/stdin <<'EOF'
+{{ if eq (includeTemplate "history-profile" .) "personal" -}}
+brew "atuin"
+{{ else -}}
+brew "mcfly"
+{{ end -}}
 {{ range .packages.darwin.brews -}}
 brew {{ . | quote }}
 {{ end -}}

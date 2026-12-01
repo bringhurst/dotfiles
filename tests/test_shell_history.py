@@ -1,7 +1,7 @@
-"""Interactive integration tests; all history/databases live in temporary homes.
+"""Test interactive history in temporary homes.
 
 Run: python3 -m unittest discover -s tests -v
-Requires McFly, Bash, and Zsh. No real Atuin, SSH agent, or direnv is invoked.
+Requires McFly, Bash, and Zsh. Stub Atuin, SSH, and direnv calls.
 """
 
 import concurrent.futures
@@ -30,9 +30,9 @@ SHELLS = list(dict.fromkeys(filter(None, ["/bin/bash", shutil.which("bash"), shu
 
 
 class Terminal:
-    def __init__(self, shell, home, hostname="test.linkedin.biz", extra_env=None):
+    def __init__(self, shell, home, extra_env=None):
         env = dict(os.environ, HOME=str(home), TERM="xterm-256color",
-                   DOTFILES_TEST_HOST=hostname, SSH_AUTH_SOCK=str(home / "agent.sock"))
+                   SSH_AUTH_SOCK=str(home / "agent.sock"))
         for key in list(env):
             if key.startswith(("MCFLY_", "ATUIN_", "XDG_")) or key in (
                 "ZDOTDIR", "HISTFILE", "HISTSIZE", "HISTFILESIZE", "SHELL_SESSION_HISTORY",
@@ -119,8 +119,7 @@ class ShellHistoryTest(unittest.TestCase):
             shutil.copyfile(SOURCE / ("dot_" + name[1:]), self.home / name)
         for name in ("bash", "zsh"):
             # Function stubs take precedence even when dotfiles update PATH.
-            rc = '''hostname() { printf '%s\\n' "$DOTFILES_TEST_HOST"; }
-keychain() { :; }
+            rc = '''keychain() { :; }
 direnv() { :; }
 atuin() { printf '%s\\n' "$*" >> "$HOME/atuin-calls"; printf ':\\n'; }
 _test_prompt_hook() { local code=$?; _test_prompt_status=$code; return "$code"; }
@@ -266,9 +265,11 @@ _test_prompt_hook() { local code=$?; _test_prompt_status=$code; return "$code"; 
         terminal.close()
         self.assertIn("apple-terminal-history", (self.home / ".zsh_history").read_text())
 
-    def test_personal_host_keeps_atuin_and_no_mcfly(self):
+    def test_personal_profile_enables_atuin(self):
+        (self.home / ".config/shell/history-profile").write_text("personal\n")
+
         for shell in SHELLS:
-            terminal = self.terminal(shell, hostname="personal.example.org")
+            terminal = self.terminal(shell)
             terminal.run("echo personal-native-history")
             terminal.close()
         self.assertFalse((self.home / ".mcfly").exists())
@@ -276,42 +277,31 @@ _test_prompt_hook() { local code=$?; _test_prompt_status=$code; return "$code"; 
         self.assertEqual(len(calls), len(SHELLS))
         self.assertEqual(set(calls), {"init bash", "init zsh"})
 
-    def test_linkedin_com_and_no_mcfly_fallback(self):
-        # Test the helper in a minimal shell PATH where McFly is unavailable.
-        rc = self.home / ".zshrc"
-        rc.write_text('''PATH=/usr/bin:/bin
-hostname() { printf 'test.linkedin.com\\n'; }
+    def test_local_profiles_use_native_history_without_mcfly(self):
+        # Use a minimal PATH so this test exercises startup without McFly.
+        (self.home / ".zshrc").write_text('''PATH=/usr/bin:/bin
 atuin() { printf 'forbidden\\n' >> "$HOME/atuin-calls"; }
 source "$HOME/.config/shell/history.sh"
 PS1="__DOTFILES_TEST_PROMPT__ "
 ''')
-        terminal = self.terminal(shutil.which("zsh"))
-        terminal.run("echo fallback-without-mcfly")
-        terminal.close()
-        self.assertFalse((self.home / "atuin-calls").exists())
-        self.assertFalse((self.home / ".mcfly").exists())
-        self.assertIn("fallback-without-mcfly", (self.home / ".zsh_history").read_text())
-        self.assertIn("fallback-without-mcfly", self.archives()[0].read_text())
 
+        profile_file = self.home / ".config/shell/history-profile"
+        for profile in (None, "local", "atuin init zsh"):
+            with self.subTest(profile=profile):
+                if profile is not None:
+                    profile_file.write_text(profile + "\n")
 
-@unittest.skipUnless(shutil.which("chezmoi") and sys.platform == "darwin", "Requires chezmoi on macOS")
-class PackageSelectionTest(unittest.TestCase):
-    def test_no_atuin_in_work_brewfile(self):
-        template = (SOURCE / "run_onchange_darwin-install-packages.sh.tmpl").read_text()
-        rendered = subprocess.run(["chezmoi", "--source", str(SOURCE), "execute-template"],
-                                  input=template, text=True, capture_output=True, check=True).stdout
-        for host, wanted, forbidden in [("test.linkedin.biz", "mcfly", "atuin"),
-                                        ("test.linkedin.com", "mcfly", "atuin"),
-                                        ("personal.example.org", "atuin", "mcfly")]:
-            # Shell functions stub both commands; no real package install occurs.
-            script = '''hostname() { printf '%s\\n' "$TEST_HOST"; }
-brew() { /bin/cat; }
-''' + rendered
-            result = subprocess.run(["/bin/bash", "--noprofile", "--norc"], input=script,
-                                    text=True, capture_output=True, check=True,
-                                    env=dict(os.environ, TEST_HOST=host))
-            self.assertIn(f'brew "{wanted}"', result.stdout)
-            self.assertNotIn(f'brew "{forbidden}"', result.stdout)
+                terminal = self.terminal(shutil.which("zsh"))
+                terminal.run("echo fallback-without-mcfly")
+                terminal.close()
+
+                self.assertFalse((self.home / "atuin-calls").exists())
+                self.assertFalse((self.home / ".mcfly").exists())
+                self.assertIn("fallback-without-mcfly", (self.home / ".zsh_history").read_text())
+
+        self.assertEqual(len(self.archives()), 3)
+        for archive in self.archives():
+            self.assertIn("fallback-without-mcfly", archive.read_text())
 
 
 if __name__ == "__main__":
