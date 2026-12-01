@@ -25,9 +25,9 @@ class PackageSelectionTest(unittest.TestCase):
             return subprocess.run(command, input=(SOURCE / path).read_text(),
                                   text=True, capture_output=True, check=True).stdout
 
-    def run_script(self, script, stub):
+    def run_script(self, script, stub, *, env=None):
         return subprocess.run(["/bin/bash", "--noprofile", "--norc"],
-                              input=stub + "\n" + script, text=True, capture_output=True)
+                              input=stub + "\n" + script, text=True, capture_output=True, env=env)
 
     def test_history_profile_matches_brewfile(self):
         for setting in (None, "local", "personal", "unknown", True):
@@ -46,6 +46,41 @@ class PackageSelectionTest(unittest.TestCase):
 
                 self.assertIn('brew "atuin"' if personal else 'brew "mcfly"', result.stdout)
                 self.assertNotIn('brew "mcfly"' if personal else 'brew "atuin"', result.stdout)
+
+    def test_homebrew_autoupdate_starts_only_for_a_new_setup(self):
+        script = self.render("run_once_after_darwin-setup-homebrew-autoupdate.sh.tmpl", {
+            "chezmoi": {"os": "darwin"},
+        })
+        stub = '''brew() {
+    if [ "$*" = "autoupdate start 24h --upgrade --cleanup" ]; then
+        [ -d "$HOME/Library/LaunchAgents" ] || return 1
+        [ -z "${SUDO_ASKPASS+x}" ] || return 1
+    fi
+
+    printf '%s\\n' "$*"
+}'''
+        setup = ["tap domt4/autoupdate", "trust --command domt4/autoupdate/autoupdate"]
+
+        with tempfile.TemporaryDirectory() as home:
+            env = {"HOME": home, "PATH": "/usr/bin:/bin", "SUDO_ASKPASS": "/unused/askpass"}
+            result = self.run_script(script, stub, env=env)
+            result.check_returncode()
+            self.assertEqual(result.stdout.splitlines(), setup + [
+                "autoupdate start 24h --upgrade --cleanup",
+            ])
+
+            agent = Path(home) / "Library/LaunchAgents/com.github.domt4.homebrew-autoupdate.plist"
+            agent.touch()
+
+            result = self.run_script(script, stub, env=env)
+            result.check_returncode()
+            self.assertEqual(result.stdout.splitlines(), setup + ["autoupdate status"])
+
+    def test_homebrew_autoupdate_has_no_linux_script(self):
+        script = self.render("run_once_after_darwin-setup-homebrew-autoupdate.sh.tmpl", {
+            "chezmoi": {"os": "linux"},
+        })
+        self.assertEqual(script, "")
 
     def test_linux_installs_in_one_command_and_reports_failure(self):
         for distro, manager, package in (

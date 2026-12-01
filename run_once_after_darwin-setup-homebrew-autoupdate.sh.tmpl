@@ -1,0 +1,22 @@
+{{ if eq .chezmoi.os "darwin" -}}
+#!/bin/bash
+set -eu
+
+# Use the same Homebrew trust file as shell startup.
+export XDG_CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
+
+brew tap domt4/autoupdate
+brew trust --command domt4/autoupdate/autoupdate
+
+# Leave existing launch agents in place to keep their schedule and logs.
+launch_agents="$HOME/Library/LaunchAgents"
+if [ -e "$launch_agents/com.github.domt4.homebrew-autoupdate.plist" ]; then
+    brew autoupdate status
+else
+    mkdir -p "$launch_agents"
+
+    # The tap copies SUDO_ASKPASS into the job when it is set.
+    unset SUDO_ASKPASS
+    brew autoupdate start 24h --upgrade --cleanup
+fi
+{{ end -}}

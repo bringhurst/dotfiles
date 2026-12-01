@@ -62,13 +62,29 @@ chezmoi apply --exclude scripts
 unset BW_SESSION
 ```
 
-Preview and run package installation. The macOS script installs the history
-tool selected by the profile. The Linux script handles Debian and Mariner
-packages:
+Preview and run package setup. macOS installs the history tool selected by
+the profile. Linux handles Debian and Mariner packages:
 
 ```sh
 chezmoi diff --skip-secrets --include scripts
 chezmoi apply --skip-secrets --include scripts
+```
+
+New Homebrew Autoupdate setups run every 24 hours with upgrades and cleanup.
+Upgrade casks that need admin approval by hand. Existing schedules and settings
+stay in place. Check the schedule and logs:
+
+```sh
+brew autoupdate status
+brew autoupdate logs
+```
+
+To remove the password helper from an existing job, save any logs you need
+before deleting it. Use your preferred interval when you start it again:
+
+```sh
+brew autoupdate delete
+env -u SUDO_ASKPASS brew autoupdate start 24h --upgrade --cleanup
 ```
 
 On Linux, install McFly from an approved package or run
