@@ -152,27 +152,3 @@ Switch the checkout to an SSH remote once your GitHub key works:
 ```sh
 chezmoi git -- remote set-url origin git@github.com:bringhurst/dotfiles.git
 ```
-
-## History and editor files
-
-Search the shell archive as text. It contains complete commands, including
-any secrets typed on the command line. Do not source archive files. Keep copies
-in approved storage:
-
-```sh
-history_dir="${XDG_STATE_HOME:-$HOME/.local/state}/shell-history"
-du -sh "$history_dir"
-grep -R -F -- 'trigger-build' "$history_dir"
-```
-
-Use SQLite to back up the McFly database:
-
-```sh
-(
-    umask 077
-    sqlite3 "$HOME/.mcfly/history.db" ".backup '$HOME/.mcfly/history-backup.db'"
-)
-```
-
-Vim keeps recovery files under `${XDG_STATE_HOME:-$HOME/.local/state}/vim`.
-Check `/var/tmp/jonb/vim` for old recovery files before removing that directory.
