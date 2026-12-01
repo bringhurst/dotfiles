@@ -46,3 +46,31 @@ class PackageSelectionTest(unittest.TestCase):
 
                 self.assertIn('brew "atuin"' if personal else 'brew "mcfly"', result.stdout)
                 self.assertNotIn('brew "mcfly"' if personal else 'brew "atuin"', result.stdout)
+
+    def test_linux_installs_in_one_command_and_reports_failure(self):
+        for distro, manager, package in (
+            ("debian", "apt-get", "clang-tools"),
+            ("mariner", "yum", "clang-tools-extra"),
+            ("mariner2", "yum", "clang-tools-extra"),
+        ):
+            with self.subTest(distro=distro):
+                script = self.render("run_onchange_linux-install-packages.sh.tmpl", {
+                    "chezmoi": {"os": "linux", "osRelease": {"id": distro}},
+                })
+                result = self.run_script(script, '''sudo() {
+    printf '%s\\n' "$*"
+    return 100
+}''')
+
+                self.assertEqual(result.returncode, 100)
+                invocations = result.stdout.splitlines()
+                self.assertEqual(len(invocations), 1)
+                args = invocations[0].split()
+                self.assertEqual(args[:3], [manager, "install", "-y"])
+                self.assertIn(package, args)
+
+    def test_unsupported_linux_distro_has_no_install_script(self):
+        script = self.render("run_onchange_linux-install-packages.sh.tmpl", {
+            "chezmoi": {"os": "linux", "osRelease": {"id": "unknown"}},
+        })
+        self.assertEqual(script, "")
