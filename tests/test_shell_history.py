@@ -13,7 +13,6 @@ import re
 import select
 import shutil
 import signal
-import socket
 import sqlite3
 import struct
 import subprocess
@@ -110,8 +109,6 @@ class ShellHistoryTest(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory(prefix="dotfiles-history-")
         self.home = Path(self.tmp.name).resolve()
         self.terminals = []
-        self.agent = socket.socket(socket.AF_UNIX)
-        self.agent.bind(str(self.home / "agent.sock"))
         config = self.home / ".config/shell"
         config.mkdir(parents=True)
         shutil.copyfile(SOURCE / "private_dot_config/shell/history.sh", config / "history.sh")
@@ -119,7 +116,9 @@ class ShellHistoryTest(unittest.TestCase):
             shutil.copyfile(SOURCE / ("dot_" + name[1:]), self.home / name)
         for name in ("bash", "zsh"):
             # Function stubs take precedence even when dotfiles update PATH.
-            rc = '''keychain() { :; }
+            rc = '''keychain() { printf 'keychain\\n' >> "$HOME/agent-calls"; }
+ssh-agent() { printf 'ssh-agent\\n' >> "$HOME/agent-calls"; }
+ssh-add() { printf 'ssh-add\\n' >> "$HOME/agent-calls"; }
 direnv() { :; }
 atuin() { printf '%s\\n' "$*" >> "$HOME/atuin-calls"; printf ':\\n'; }
 _test_prompt_hook() { local code=$?; _test_prompt_status=$code; return "$code"; }
@@ -136,7 +135,6 @@ _test_prompt_hook() { local code=$?; _test_prompt_status=$code; return "$code"; 
     def tearDown(self):
         for terminal in self.terminals:
             terminal.close(kill=True)
-        self.agent.close()
         self.tmp.cleanup()
 
     def terminal(self, shell, **kwargs):
@@ -151,6 +149,16 @@ _test_prompt_hook() { local code=$?; _test_prompt_status=$code; return "$code"; 
 
     def archives(self):
         return list((self.home / ".local/state/shell-history").glob("*.log.*"))
+
+    def test_startup_uses_inherited_ssh_agent(self):
+        for shell in SHELLS:
+            with self.subTest(shell=shell):
+                terminal = self.terminal(shell)
+                output = terminal.run('printf "agent=%s\\n" "$SSH_AUTH_SOCK"')
+                self.assertIn(f"agent={self.home / 'agent.sock'}", output)
+                terminal.close()
+
+        self.assertFalse((self.home / "agent-calls").exists())
 
     def test_concurrent_terminals_and_restarts(self):
         terminals = [self.terminal(shell) for shell in SHELLS]

@@ -3,16 +3,6 @@
 # This file is only sourced for interactive shells
 # Good place for interactive settings, aliases, functions, and prompt customization
 
-# SSH key management with keychain
-# Keychain manages SSH keys and their passphrases across login sessions
-# This loads your SSH keys once per session rather than for each shell
-eval $(keychain \
-    --ignore-missing \
-    -q \
-    --eval \
-    ~/.ssh/keys/gh \
-    ~/.ssh/keys/li)
-
 # Add local cargo to the path
 case ":${PATH}:" in
     *:"$HOME/.cargo/bin":*)
