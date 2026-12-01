@@ -13,6 +13,7 @@ packages:
     - 'emacs'
     - 'gcc'
     - 'gdb'
+    - 'gh'
     - 'git'
     - 'helix'
     - 'hugo'
@@ -36,7 +37,6 @@ packages:
     - 'google-drive'
     - 'jetbrains-toolbox'
     - 'rectangle'
-    - 'jetbrains-toolbox'
   linux:
     yum:
       - 'ccache'
