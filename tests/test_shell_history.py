@@ -111,7 +111,9 @@ class ShellHistoryTest(unittest.TestCase):
         self.terminals = []
         config = self.home / ".config/shell"
         config.mkdir(parents=True)
-        shutil.copyfile(SOURCE / "private_dot_config/shell/history.sh", config / "history.sh")
+        for name in ("env.sh", "history.sh"):
+            shutil.copyfile(SOURCE / "private_dot_config/shell" / name, config / name)
+
         for name in (".bashenv", ".bash-preexec.sh", ".zshenv"):
             shutil.copyfile(SOURCE / ("dot_" + name[1:]), self.home / name)
         for name in ("bash", "zsh"):
@@ -275,9 +277,13 @@ _test_prompt_hook() { local code=$?; _test_prompt_status=$code; return "$code"; 
 
     def test_personal_profile_enables_atuin(self):
         (self.home / ".config/shell/history-profile").write_text("personal\n")
+        atuin_bin = self.home / ".atuin/bin"
+        atuin_bin.mkdir(parents=True)
 
         for shell in SHELLS:
             terminal = self.terminal(shell)
+            output = terminal.run('printf "path=%s\\n" "$PATH"')
+            self.assertIn(f"path={atuin_bin}:", output)
             terminal.run("echo personal-native-history")
             terminal.close()
         self.assertFalse((self.home / ".mcfly").exists())

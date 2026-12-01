@@ -96,7 +96,14 @@ _dotfiles_history_init() {
 
     case "$history_profile" in
         personal)
-            [ ! -f "$HOME/.atuin/bin/env" ] || . "$HOME/.atuin/bin/env"
+            # The Linux installer puts Atuin here unless a path was supplied.
+            if [ -d "$HOME/.atuin/bin" ]; then
+                case ":$PATH:" in
+                    *":$HOME/.atuin/bin:"*) ;;
+                    *) export PATH="$HOME/.atuin/bin${PATH:+:$PATH}" ;;
+                esac
+            fi
+
             if command -v atuin >/dev/null 2>&1; then
                 eval "$(atuin init "$shell_name")"
             fi

@@ -1,15 +1,12 @@
-#!/usr/bin/env bash
-
-# This file is only sourced for login shells
-# Good place for commands that should run once per login session
-# or for setting the PATH from package managers
-
-if [ -f "$HOME/.bashrc" ]; then
-    . "$HOME/.bashrc"
+if [ -r "$HOME/.bashenv" ]; then
+    . "$HOME/.bashenv"
 fi
 
-# Initialize Homebrew
-# This adds Homebrew's bin directories to PATH and sets up other Homebrew environment variables
-if [ -f /opt/homebrew/bin/brew ]; then
-    eval "$(/opt/homebrew/bin/brew shellenv)"
+# Set Homebrew's login environment, including its manual and info paths.
+if command -v brew >/dev/null 2>&1; then
+    eval "$(brew shellenv)"
+fi
+
+if [ -r "$HOME/.bashrc" ]; then
+    . "$HOME/.bashrc"
 fi

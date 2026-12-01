@@ -1,27 +1,19 @@
-#!/usr/bin/env bash
-
-# zshenv for bash
-source ~/.bashenv
-
-# This file is only sourced for interactive shells
-# Good place for interactive settings, aliases, functions, and prompt customization
-
-# Add local cargo to the path
-case ":${PATH}:" in
-    *:"$HOME/.cargo/bin":*)
-    ;;
-    *)
-    export PATH="$PATH:$HOME/.cargo/bin"
-    ;;
+case $- in
+    *i*) ;;
+    *) return 0 ;;
 esac
 
-# Avoid systemwide vim settings
-alias vim="vim -u ~/.vimrc"
+if [ -r "$HOME/.bashenv" ]; then
+    . "$HOME/.bashenv"
+fi
 
-# Setup direnv
-command -v direnv > /dev/null && eval "$(direnv hook bash)"
+alias vim='vim -u ~/.vimrc'
 
-PATH=/opt/homebrew/bin:$PATH
+if command -v direnv >/dev/null 2>&1; then
+    eval "$(direnv hook bash)"
+fi
 
-# Configure native history and the host-appropriate search tool after PATH/hooks.
-source "$HOME/.config/shell/history.sh"
+# Register history hooks after direnv sets its prompt hook.
+if [ -r "$HOME/.config/shell/history.sh" ]; then
+    . "$HOME/.config/shell/history.sh"
+fi

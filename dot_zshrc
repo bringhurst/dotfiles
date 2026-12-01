@@ -1,24 +1,8 @@
-#!/usr/bin/env zsh
+if command -v direnv >/dev/null 2>&1; then
+    eval "$(direnv hook zsh)"
+fi
 
-# This file is only sourced for interactive shells
-# Good place for interactive settings, aliases, functions, and prompt customization
-
-# Add local cargo to the path
-case ":${PATH}:" in
-    *:"$HOME/.cargo/bin":*)
-    ;;
-    *)
-    export PATH="$PATH:$HOME/.cargo/bin"
-    ;;
-esac
-
-# Setup direnv
-command -v direnv > /dev/null && eval "$(direnv hook zsh)"
-export VOLTA_HOME="$HOME/.volta"
-export PATH="$VOLTA_HOME/bin:$PATH"
-
-# Add homebrew
-export PATH=/opt/homebrew/bin:$PATH
-
-# Configure native history and the host-appropriate search tool after PATH/hooks.
-source "$HOME/.config/shell/history.sh"
+# Register history hooks after direnv sets its prompt hook.
+if [ -r "$HOME/.config/shell/history.sh" ]; then
+    . "$HOME/.config/shell/history.sh"
+fi
