@@ -1,183 +1,178 @@
-# Personal dotfiles
+# Dotfiles
 
-Just my personal dotfiles.
+## Bootstrap
+
+On macOS, install [Homebrew](https://brew.sh/) and run the `brew shellenv`
+command it prints. Then install chezmoi and Bitwarden CLI:
+
+```sh
+brew install chezmoi bitwarden-cli
+```
+
+On Debian x86-64:
+
+```sh
+sudo apt-get update
+sudo apt-get install -y ca-certificates curl git unzip
+
+mkdir -p "$HOME/bin"
+export PATH="$HOME/bin:$PATH"
+
+bw_zip=$(mktemp)
+curl -fL 'https://bitwarden.com/download/?app=cli&platform=linux' -o "$bw_zip"
+unzip -o "$bw_zip" bw -d "$HOME/bin"
+rm -f "$bw_zip"
+chmod 0755 "$HOME/bin/bw"
+
+sh -c "$(curl -fsSL https://get.chezmoi.io)" -- -b "$HOME/bin"
+```
 
 ## Install
 
-### (Linux) Install bitwarden:
-```
-# If on debian
-# sudo apt-get install unzip
-
-mkdir -p ~/bin
-wget -P ~/bin -O ~/bin/bw "https://bitwarden.com/download/?app=cli&platform=linux"
-unzip -o ~/bin/bw -d ~/bin
-chmod 0755 ~/bin/bw
-export PATH="~/bin:$PATH"
+```sh
+chezmoi init https://github.com/bringhurst/dotfiles.git
 ```
 
-### (Linux, personal hosts only) Install atuin
+The default history profile uses McFly if it is installed. On a personal
+machine where you want Atuin, run `chezmoi edit-config` and add this setting
+under `[data]`:
 
-**Do not install or initialize Atuin on work hosts.** Use McFly below instead.
-
-```
-# If on debian
-# sudo apt-get install curl
-
-curl --proto '=https' --tlsv1.2 -LsSf https://setup.atuin.sh | sh
-export PATH="~/.atuin/bin:$PATH"
-hash -r
-atuin login
-atuin sync
+```toml
+[data]
+historyProfile = "personal"
 ```
 
-### (Mac) Install bitwarden
-```
-/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
-brew install bitwarden-cli
+Leave the setting unset on work machines. Open new terminals after applying a
+profile change.
+
+Review and apply the files that do not need Bitwarden:
+
+```sh
+chezmoi diff --skip-secrets --exclude scripts
+chezmoi apply --skip-secrets --exclude scripts
 ```
 
-### Install:
-```
-hash -r
+Fetch Git and SSH files from Bitwarden. Run `bw login` once. Unlock before each
+apply that needs the vault:
+
+```sh
 bw login
-export BW_SESSION=$(bw unlock --raw)
-sh -c "$(curl -fsLS get.chezmoi.io)" -- init --apply bringhurst
+BW_SESSION=$(bw unlock --raw) && export BW_SESSION
+chezmoi apply --exclude scripts
+unset BW_SESSION
 ```
 
-## Local shell history
-
-`~/.config/shell/history.sh` configures both Bash and Zsh:
-
-- Work hosts (identified by hostname) use **McFly**, never Atuin.
-  McFly stores its search index in local SQLite; there is no cloud sync,
-  telemetry, account, or background service. Ctrl-R searches across terminals
-  and across Bash/Zsh. Results use fuzzy matching, sorted by most recent use.
-- Other hosts keep Atuin. Native history and the archive below work on all hosts,
-  even when neither search tool is installed.
-- Native history files remain `~/.bash_history` and `~/.zsh_history`. Both append
-  without overwriting other sessions. Zsh shares entries live, using file locking;
-  Bash keeps arrow-key recall session-local, with other sessions available through
-  Ctrl-R or on startup. This avoids Bash 3.2's incremental-import problems.
-- Bash has no on-disk history-size limit. Zsh keeps 100,000 saved commands and
-  200,000 in memory; Bash keeps 100,000 in memory. **These are recall caches, not
-  the permanent archive.** macOS Terminal's expiring per-window history is disabled.
-
-### Install and enable
-
-On macOS (or Linux with Homebrew):
+Preview and run package installation. The macOS script installs the history
+tool selected by the profile. The Linux script handles Debian and Mariner
+packages:
 
 ```sh
-brew install mcfly
+chezmoi diff --skip-secrets --include scripts
+chezmoi apply --skip-secrets --include scripts
 ```
 
-The macOS chezmoi package script also chooses McFly instead of Atuin on work
-hosts. It does not uninstall an existing Atuin installation or delete its data.
-On Linux without Homebrew, install an approved McFly release into `~/bin`, or,
-with Rust installed, run `cargo install --locked mcfly`. See
-[McFly's installation instructions](https://github.com/cantino/mcfly#installation).
+On Linux, install McFly from an approved package or run
+`cargo install --locked mcfly` with Rust installed. For a personal Atuin
+profile, install the [Atuin binary](https://docs.atuin.sh/cli/installation/).
+The dotfiles set up the shell hooks. Run `atuin login` and `atuin sync` if you
+want to sync that machine.
 
-Apply only the shell files, without triggering unrelated package/secret setup:
+## SSH and GitHub
+
+Use the SSH agent from your login session. macOS provides one through launchd.
+On headless Linux, start one with `eval "$(ssh-agent -s)"` if no agent is
+available. Load the key you need:
 
 ```sh
-chezmoi apply --exclude scripts ~/.config/shell/history.sh ~/.bashrc ~/.zshrc
+ssh-add -t 8h "$HOME/.ssh/keys/gh"  # personal
+ssh-add -t 8h "$HOME/.ssh/keys/li"  # work
+ssh-add -l
 ```
 
-Then open new terminals, or run `source ~/.zshrc` / `source ~/.bashrc` in **each
-existing terminal**. Old shells retain their old history limits until reloaded.
-The configuration is safe to source repeatedly. McFly automatically imports the
-native history of the first shell to initialize its database; existing history
-from both shells is also preserved in the native files and archive snapshots.
-
-### Storage and retention
-
-All history is runtime data, not managed by chezmoi or committed to this repo:
-
-| Data | Location | Retention |
-| --- | --- | --- |
-| McFly SQLite search index | `~/.mcfly/history.db` | No automatic pruning or search-history limit |
-| Complete command archive | `${XDG_STATE_HOME:-~/.local/state}/shell-history/*.log.*` | Append-only; no rotation or deletion |
-| Original native history snapshots | Same directory, `bash.before.history` / `zsh.before.history` | Created once, never replaced |
-
-The archive has one file per shell session, so terminals cannot overwrite one
-another. Each submitted command is written **before execution**, including
-commands followed by `exec`, `exit`, or a killed terminal. Each line contains a
-Unix timestamp, a shell-escaped working directory, and a shell-escaped command,
-separated by tabs. Multiline commands, repeated commands, and leading whitespace
-are preserved. Search it as text; **do not source/evaluate archive files**:
+Install `direnv` and `gh` if they are missing. Run
+`gh auth login --hostname github.com` once per account from outside both code
+directories. Approve the `.envrc` files and check the accounts:
 
 ```sh
-rg -- 'trigger-build' "${XDG_STATE_HOME:-$HOME/.local/state}/shell-history"
+direnv allow "$HOME/code/gh"
+direnv allow "$HOME/code/li"
+
+direnv exec "$HOME/code/gh" gh api user --jq .login
+direnv exec "$HOME/code/li" gh api user --jq .login
 ```
 
-McFly intentionally skips some commands (including `ls`, `pwd`, and consecutive
-duplicates). It indexes completed commands at the next prompt. The archive is
-therefore the complete record, including anything McFly skips or cannot index.
-Our hooks pass complete commands to McFly instead of using its lossy stock
-last-line recorder. New entries may take a second to appear in search. McFly's
-UI can still have limitations when editing multiline
-entries; consult the archive for the original command.
+Add `source_up` to a repo's own `.envrc` to load the parent settings. Review
+`.envrc` changes before running `direnv allow`. Run `direnv reload` after
+changing saved credentials.
 
-**Privacy:** the archive deliberately records everything, including commands
-starting with spaces and commands containing secrets. History directories are
-owner-only (700), and new archive/database files are 600. Deleting an entry from
-McFly does **not** erase it from the independent archive or existing backups.
-Avoid putting credentials in command arguments.
-
-No retention limit is not a guarantee against disk failure, a full disk, or power
-loss before a write reaches storage. Use approved local/offline backups for both
-the archive and SQLite database. Make a consistent database backup using SQLite,
-not by copying a live database file:
+For an HTTPS command, load the directory token and pass the credential helper
+on the command line:
 
 ```sh
-sqlite3 "$HOME/.mcfly/history.db" ".backup '$HOME/.mcfly/history-backup.db'"
+direnv exec "$HOME/code/li" git -c credential.helper= \
+    -c 'credential.helper=!gh auth git-credential' \
+    ls-remote https://github.com/OWNER/REPO.git HEAD
 ```
 
-Copy that backup and the archive to your approved backup storage. Nothing in
-this setup uploads or synchronizes work history.
+## Maintain
 
-### Verify changes
-
-From the chezmoi source directory, run `python3 -m unittest discover -s tests -v`.
-The tests use temporary homes and real interactive terminals, exercise Bash 3.2,
-modern Bash, and Zsh when installed, and never invoke the real Atuin or SSH agent.
-
-## Directory-specific GitHub accounts
-
-The `.envrc` files in `~/code/li` and `~/code/gh` use direnv to select the work
-GitHub account and the personal `bringhurst` account, respectively. Both Bash
-and Zsh already have direnv hooks configured. This requires `direnv`, `gh`, and
-both accounts to be logged in with `gh auth login --hostname github.com`.
-
-Apply the files and approve them locally (approval is not stored in this repo):
+Pull changes and review them before applying:
 
 ```sh
-chezmoi apply --exclude scripts ~/code/li/.envrc ~/code/gh/.envrc
-direnv allow ~/code/li
-direnv allow ~/code/gh
+chezmoi update --apply=false
+chezmoi diff --skip-secrets
 ```
 
-Tokens are retrieved from gh's saved credentials at runtime, not stored in these
-files. `GH_TOKEN` is inherited by commands such as `trigger-build` and the HTTPS
-Git credential helper, without changing gh's globally active account. Direnv
-restores the previous environment when leaving either directory tree. Existing
-Git settings still handle commit identity and SSH key selection.
-
-Verify the accounts, or run a command from a noninteractive shell:
+Edit and apply one file:
 
 ```sh
-direnv exec ~/code/li gh api user --jq .login  # work account
-direnv exec ~/code/gh gh api user --jq .login  # bringhurst
-direnv exec ~/code/li trigger-build -p northguard-buildenv
+chezmoi edit "$HOME/.vimrc"
+chezmoi apply --skip-secrets --exclude scripts "$HOME/.vimrc"
 ```
 
-A repository with its own `.envrc` must call `source_up` to load the parent
-account settings. After changing any `.envrc`, review it and run `direnv allow`
-again. If saved credentials change, run `direnv reload` in the affected tree.
+Apply shell changes only. Open a new terminal to load them:
 
-## Reset origin
+```sh
+chezmoi apply --skip-secrets --exclude scripts \
+    "$HOME/.config/shell" "$HOME/.bashenv" "$HOME/.bash_profile" \
+    "$HOME/.bashrc" "$HOME/.bash-preexec.sh" "$HOME/.zshenv" \
+    "$HOME/.zprofile" "$HOME/.zshrc"
 ```
+
+Run the tests from the source checkout with Python 3, chezmoi, Bash, Zsh,
+McFly, and Vim:
+
+```sh
 chezmoi cd
-git remote rm origin
-git remote add origin git@github.com:bringhurst/dotfiles.git
+python3 -B -m unittest discover -s tests -v
 ```
+
+Switch the checkout to an SSH remote once your GitHub key works:
+
+```sh
+chezmoi git -- remote set-url origin git@github.com:bringhurst/dotfiles.git
+```
+
+## History and editor files
+
+Search the shell archive as text. It contains complete commands, including
+any secrets typed on the command line. Do not source archive files. Keep copies
+in approved storage:
+
+```sh
+history_dir="${XDG_STATE_HOME:-$HOME/.local/state}/shell-history"
+du -sh "$history_dir"
+grep -R -F -- 'trigger-build' "$history_dir"
+```
+
+Use SQLite to back up the McFly database:
+
+```sh
+(
+    umask 077
+    sqlite3 "$HOME/.mcfly/history.db" ".backup '$HOME/.mcfly/history-backup.db'"
+)
+```
+
+Vim keeps recovery files under `${XDG_STATE_HOME:-$HOME/.local/state}/vim`.
+Check `/var/tmp/jonb/vim` for old recovery files before removing that directory.
