@@ -1,2 +1,7 @@
 README.md
 tests
+
+{{ if ne .chezmoi.os "darwin" }}
+Library
+Library/**
+{{ end }}

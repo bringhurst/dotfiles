@@ -95,8 +95,21 @@ want to sync that machine.
 
 ## SSH and GitHub
 
-Use the SSH agent from your login session. macOS provides one through launchd.
-On headless Linux, start one with `eval "$(ssh-agent -s)"` if no agent is
+Use the SSH agent from your login session. On macOS, chezmoi installs a
+LaunchAgent that loads identities saved in Apple Keychain into that agent at
+login. After chezmoi installs the key files, enroll the keys you want to load
+on this Mac. Use Apple's `ssh-add` even if Homebrew OpenSSH is on your `PATH`:
+
+```sh
+/usr/bin/ssh-add --apple-use-keychain "$HOME/.ssh/keys/li" "$HOME/.ssh/keys/gh"
+```
+
+This prompts for each passphrase and loads the keys into the current agent.
+After logging out of macOS and back in, use `/usr/bin/ssh-add -l` to verify
+that the LaunchAgent loaded them. Git still selects the work key in
+`~/code/li` and the personal key in `~/code/gh`.
+
+On headless Linux, start an agent with `eval "$(ssh-agent -s)"` if no agent is
 available. Load the key you need:
 
 ```sh
