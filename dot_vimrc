@@ -144,8 +144,6 @@ set hidden
 " Set the terminal window title with the name of the file
 set icon
 
-set noswapfile
-
 set path=.,**
 
 " Always display the current cursor position
@@ -179,44 +177,29 @@ set sidescroll=5
 " Set special characters to be visible
 set listchars=trail:-,extends:>,precedes:<,nbsp:+
 
-" Make sure we have a vim tmp dir
-if !isdirectory("/var/tmp/jonb")
-    call mkdir("/var/tmp/jonb", "", 0700)
-endif
-if !isdirectory("/var/tmp/jonb/vim")
-    call mkdir("/var/tmp/jonb/vim", "", 0700)
-endif
+" Keep file contents and editor history under the user's private state dir.
+let s:state_home = $XDG_STATE_HOME =~# '^/' ? $XDG_STATE_HOME : expand('~/.local/state')
+let s:vim_state = s:state_home . '/vim'
 
-" Setup undo files (files that end with .~un)
-if !isdirectory("/var/tmp/jonb/vim/undos")
-    call mkdir("/var/tmp/jonb/vim/undos", "", 0700)
-endif
-set undodir=/var/tmp/jonb/vim/undos
-set undofile
+call mkdir(s:vim_state, 'p', 0700)
 
-" Setup backup files (files that end with .~)
-if !isdirectory("/var/tmp/jonb/vim/backups")
-    call mkdir("/var/tmp/jonb/vim/backups", "", 0700)
-endif
-set backupdir=/var/tmp/jonb/vim/backups
-set backup
-set writebackup
+if getftype(s:vim_state) ==# 'dir' && getfperm(s:vim_state) ==# 'rwx------'
+    for s:subdir in ['undos', 'backups', 'swaps', 'netrw']
+        call mkdir(s:vim_state . '/' . s:subdir, 'p', 0700)
+    endfor
 
-" Setup swap files (files that end with .swp)
-if !isdirectory("/var/tmp/jonb/vim/swaps")
-    call mkdir("/var/tmp/jonb/vim/swaps", "", 0700)
-endif
-set directory=/var/tmp/jonb/vim/swaps
-set swapfile
+    let &undodir = escape(s:vim_state . '/undos', ',')
+    let &backupdir = escape(s:vim_state . '/backups', ',')
+    let &directory = escape(s:vim_state . '/swaps', ',')
+    let &viminfofile = s:vim_state . '/viminfo'
+    let g:netrw_home = s:vim_state . '/netrw'
 
-" Move the viminfo file to the tmp dir
-set viminfofile=/var/tmp/jonb/vim/viminfo
-
-" Set a dir for netrw files (e.g. .netrwhist)
-if !isdirectory("/var/tmp/jonb/vim/netrw")
-    call mkdir("/var/tmp/jonb/vim/netrw", "", 0700)
+    set undofile backup writebackup swapfile
+else
+    echohl WarningMsg
+    echom 'Vim needs a private state directory at ' . s:vim_state
+    echohl None
 endif
-let g:netrw_home="/var/tmp/jonb/vim/netrw"
 
 " Increase the default terminal scrollback
 set termwinscroll=1000000
