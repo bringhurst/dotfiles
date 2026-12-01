@@ -5,6 +5,7 @@ Requires McFly, Bash, and Zsh. Stub Atuin, SSH, and direnv calls.
 """
 
 import concurrent.futures
+from contextlib import closing
 import fcntl
 import os
 from pathlib import Path
@@ -145,7 +146,7 @@ _test_prompt_hook() { local code=$?; _test_prompt_status=$code; return "$code"; 
         return terminal
 
     def db_rows(self):
-        with sqlite3.connect(self.home / ".mcfly/history.db") as db:
+        with closing(sqlite3.connect(self.home / ".mcfly/history.db")) as db:
             self.assertEqual(db.execute("PRAGMA integrity_check").fetchone()[0], "ok")
             return db.execute("SELECT cmd, session_id, exit_code, dir FROM commands").fetchall()
 
