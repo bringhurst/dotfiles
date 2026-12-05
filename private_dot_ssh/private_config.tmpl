@@ -1,0 +1,17 @@
+{{- /* Both the PATH and system SSH clients can read this file. */ -}}
+{{- with lookPath "ssh" -}}
+{{- $kex := splitList "\n" (output . "-Q" "kex") -}}
+{{- $systemKex := $kex -}}
+{{- $systemSSH := lookPath "/usr/bin/ssh" -}}
+{{- if and $systemSSH (ne . $systemSSH) -}}
+{{- $systemKex = splitList "\n" (output $systemSSH "-Q" "kex") -}}
+{{- end -}}
+{{- /* Older OpenSSH clients may only recognize the vendor-suffixed name. */ -}}
+{{- range list "sntrup761x25519-sha512" "sntrup761x25519-sha512@openssh.com" -}}
+{{- if and (has . $kex) (has . $systemKex) -}}
+Host *
+    KexAlgorithms ^{{ . }}
+{{ break -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
