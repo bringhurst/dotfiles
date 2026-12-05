@@ -1,2 +1,4 @@
-{{ (bitwarden "item" "dotfiles_sshkey_gh_pub").notes }}
 {{ (bitwarden "item" "dotfiles_sshkey_li_pub").notes }}
+{{ if eq .chezmoi.hostname "haven" -}}
+{{ (bitwarden "item" "dotfiles_sshkey_haven_inbound_pub").notes }}
+{{ end -}}
