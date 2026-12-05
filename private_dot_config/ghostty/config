@@ -3,3 +3,4 @@ background-blur=20
 theme=Ayu Mirage
 mouse-hide-while-typing=true
 mouse-scroll-multiplier= 4
+scrollback-limit=100000000
